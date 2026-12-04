@@ -1,3 +1,9 @@
+## Unreleased
+
+- **「最近请求」可切换为所有出口混排（默认关闭）**：
+  - [`wb_settings.py`](../wb_settings.py) 新增 `recent_list_all_realms` 开关（默认 `false`）；[`wb_proxy.py`](../wb_proxy.py) 的 `/usage/recent` 在请求未指定 `realm` 时改为按该开关取 `CURRENT_REALM`（关闭）或全部出口（打开）。
+  - 新增 [`tests/_test_recent_all_realms.py`](../tests/_test_recent_all_realms.py)。
+
 ## v2.4.2
 
 - **流式尾部 usage 帧兼容严格客户端（[PR #69](https://github.com/niyouqianma/workbuddy2api-hub/pull/69)，感谢 [@baimocn](https://github.com/baimocn)）**：

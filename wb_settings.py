@@ -72,6 +72,7 @@ PRICING_VARIANT_INHERIT_KEY = "pricing_variant_inherit"
 # reads as on: an install that predates the setting behaves exactly as it did,
 # and only an explicit false turns the feature off.
 PRICING_ENABLED_KEY = "pricing_enabled"
+RECENT_LIST_ALL_REALMS_KEY = "recent_list_all_realms"
 # Whether the panel's account section is collapsed. Missing, or anything that is
 # not the boolean true, reads as expanded: a fresh install and a value a hand
 # edit or an older client left behind both keep the default view, and only an
@@ -2006,6 +2007,21 @@ def set_pricing_enabled(accounts_dir, enabled):
     with _lock:
         data = load(accounts_dir)
         data[PRICING_ENABLED_KEY] = enabled
+        save(accounts_dir, data)
+    return enabled
+
+
+def recent_list_all_realms(accounts_dir):
+    """「最近请求」在未指定出口时是否显示所有出口（默认关闭）。"""
+    return load(accounts_dir).get(RECENT_LIST_ALL_REALMS_KEY) is True
+
+
+def set_recent_list_all_realms(accounts_dir, enabled):
+    """Persist the mixed-realm recent-list switch. Returns the stored boolean."""
+    enabled = bool(enabled)
+    with _lock:
+        data = load(accounts_dir)
+        data[RECENT_LIST_ALL_REALMS_KEY] = enabled
         save(accounts_dir, data)
     return enabled
 

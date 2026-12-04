@@ -1907,6 +1907,20 @@ def row_matches_realm(row, realm):
     # behaviour compared every row's realm against the string "all".
     if not realm or realm == "all": return True
     return row_realm(row) == realm
+def recent_default_realm():
+    """「最近请求」未指定出口时的默认值。
+
+    `recent_list_all_realms` 打开时返回 None（= 所有出口混排），否则沿用
+    网关当前出口 CURRENT_REALM，与旧行为逐字节一致。
+    """
+    try:
+        if wb_settings.recent_list_all_realms(ACCOUNTS_DIR):
+            return None
+    except Exception:
+        pass
+    return CURRENT_REALM
+
+
 def realm_scope(realm, fallback=None):
     """Map a caller-supplied realm onto a log filter.
 
@@ -25734,7 +25748,9 @@ class Handler(BaseHTTPRequestHandler):
             page = max(1, int((query.get("page") or ["1"])[0]))
         except ValueError:
             page = 1
-        req_realm = query.get('realm', [None])[0] or self.headers.get('X-Realm') or CURRENT_REALM
+        req_realm = (query.get('realm', [None])[0]
+                     or self.headers.get('X-Realm')
+                     or recent_default_realm())
         # 四个过滤维度由面板「请求列表」上的下拉发来。空值当没填：下拉的「全部」
         # 就是空字符串，省得前端还要区分「没这个参数」和「参数为空」。
         def _pick(name):
