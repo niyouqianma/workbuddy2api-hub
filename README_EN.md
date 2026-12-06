@@ -264,7 +264,7 @@ python tests/run_all.py            # Run all suites
 python tests/run_all.py realm      # Run suites matching "realm"
 ```
 
-- **358 test suites**: 271 Python + 87 JS (`node` must be on `PATH` for JS suites; otherwise they are skipped with a notice).
+- **360 test suites**: 272 Python + 88 JS (`node` must be on `PATH` for JS suites; otherwise they are skipped with a notice).
 - `tests/_mobile_check.py` is a standalone Playwright mobile/desktop layout checker (requires Playwright installed separately) and is not part of `run_all.py`.
 - `tests/_visual_recent.py` is another manual visual check: it spins up a 1480px-wide synthetic "Recent Requests" fixture, verifies failure badge popovers and filter dropdown queries against `/usage/recent`, and saves screenshots to `wb-visual-recent/` in the system temp directory.
 - CI (`.github/workflows/tests.yml`) runs the same command on Ubuntu (Python 3.9 & 3.12) and Windows (Python 3.12). Pushing a `v*` tag also asserts `tag == source version` (exempt for `-ci` dry-run tags).
@@ -274,6 +274,13 @@ python tests/run_all.py realm      # Run suites matching "realm"
 ## 7. Changelog
 
 See **[docs/CHANGELOG.md](docs/CHANGELOG.md)** for release notes and full version history.
+
+### Unreleased
+
+- **Fix cross-exit model ids and error codes**: a `-1017`-style id obtained from the CodeArts view is translated to the serving exit's own id through the unified table. Same-name guesses without a mapping must be proven by the exit's catalog, read from process memory only (never fetched on the request thread). Upstream 400/422 now stay 4xx with the original message instead of being masked as 502; an empty pool still returns 503.
+- **Fix statistics aliases and CodeArts estimate caching**: each scan captures one settings snapshot; aliases and estimate changes invalidate aggregates, ETags, checkpoints, rollups, and closed board entries. CodeArts tries the exact model first and only the `-1017`/`-9999` base names.
+- **Fix realm fallback follow-ups**: account and model restrictions are preserved on every hop. Explicit chains are ordered and deduplicated; legacy `intl→cn` applies only when the source has no configured target. Explicit unified mappings can fall back before the CodeArts catalog warms, while same-name guesses still require catalog evidence. Anthropic tool rounds are settled per real stream, account, realm, and effort.
+- **Fix gateway detection when embedded**: Cross-realm fallback, statistics aliases, and pricing no longer mistake the host application for the gateway. Fallback chains and statistics aliases use an explicit directory first, then the initialized gateway's directory (including `--accounts-dir`), then the `ACCOUNTS_DIR` environment variable.
 
 ---
 

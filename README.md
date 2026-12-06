@@ -284,7 +284,7 @@ python tests/run_all.py            # 全部套件
 python tests/run_all.py realm      # 只跑名字里含 realm 的
 ```
 
-- 358 个套件：271 个 Python + 87 个 JS；JS 需要 PATH 上有 `node`，缺失时会跳过并提示。
+- 360 个套件：272 个 Python + 88 个 JS；JS 需要 PATH 上有 `node`，缺失时会跳过并提示。
 - `tests/_mobile_check.py` 是独立的 Playwright 手机/桌面布局检查器（需自行安装 Playwright），按需手动运行，不在上面的套件集里。
 - `tests/_visual_recent.py` 是同一类手动检查器：用合成 fixture 起一份 1480 宽的「请求列表」，验证失败徽章点开的详情弹窗、四个过滤下拉真的把参数发到 `/usage/recent`，并把列表 / 弹窗 / 筛选条截图写到系统临时目录的 `wb-visual-recent/`。
 - CI（`.github/workflows/tests.yml`）跑同一条命令：Ubuntu 上 python 3.9 与 3.12（3.9 是本项目声称的最低版本），Windows 上 python 3.12；推送 `v*` tag 时额外断言 **tag == 源码版本**（`-ci` 演练 tag 豁免）。
@@ -294,6 +294,13 @@ python tests/run_all.py realm      # 只跑名字里含 realm 的
 ## 七、版本更新记录 (Changelog)
 
 本版更新与完整历史版本请查阅 **[docs/CHANGELOG.md](docs/CHANGELOG.md)**。
+
+### Unreleased
+
+- **修复跨出口模型名与错误码**：客户端在 CodeArts 视图拿到的 `-1017` 这类 id，换到国内版出口时会按「互备模型表」翻译成本出口的名字；没有映射的同名猜测必须先由目录证明，且判定只读进程内目录、不在请求线程联网。上游 400/422 保持 4xx 并带上原文，不再一律包成 502；池空仍是 503。
+- **修复统计别名与 CodeArts 估价缓存**：每轮扫描只读一次设置，改别名或估价开关后聚合无需重启即可更新；CodeArts 只对 `-1017`/`-9999` 尝试基名，关闭时保持原行为。
+- **修复嵌入运行时的网关识别**：跨出口回退、统计模型别名与定价不再把宿主程序误认为网关；目录优先级为显式目录、已初始化网关实际目录、`ACCOUNTS_DIR`。
+- **修复出口回退（PR #73 跟进）**：`open_cross_upstream()` 把 API Key 的账号白名单 `allowed_accounts` 透传到每条 WorkBuddy 开流分支；目标模型重新经过全局与 Key 准入检查。当前出口配置了 `realm_fallback_chain` 目标时严格按链并去重，没有目标时才保留旧 `intl→cn` 回退。运营者显式配置的统一模型映射允许在 CodeArts 冷目录尚未加载时回退，同名猜测仍需目录证明。Anthropic 多轮工具调用按每轮真实流、账号、出口与档位分别记账。
 
 ---
 
