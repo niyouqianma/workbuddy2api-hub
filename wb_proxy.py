@@ -3371,7 +3371,7 @@ def apply_daily_credit_limit(refresh=False):
 
 
 def apply_reserve_credits(refresh=False):
-    """Publish the reserve and, only when it is on, the realm free ids.
+    """Publish the reserve and the realm free ids when needed.
 
     This reuses the existing 60-second local catalogue cache; it never folds
     usage logs or adds network work. The settings-save path passes refresh=True
@@ -3381,10 +3381,15 @@ def apply_reserve_credits(refresh=False):
         return 0
     values = wb_settings.limit_values(ACCOUNTS_DIR, "reserve_credits")
     on = any(value > 0 for value in values.values())
-    if not on and not refresh:
+    now = time.time()
+    has_balance_parked = any(
+        float(getattr(a, "balance_until", 0.0) or 0.0) > now
+        for a in getattr(POOL, "accounts", ()) or ()
+    )
+    if not on and not refresh and not has_balance_parked:
         return values
     return POOL.apply_reserve_credits(
-        values, free_models_by_realm() if on else None)
+        values, free_models_by_realm() if (on or has_balance_parked) else None)
 
 
 def apply_model_daily_token_limit(refresh=False):
@@ -20027,8 +20032,16 @@ def open_upstream(payload, session_key=None, target_realm=None, prebuilt_body=No
                         detail = ""
                     reset_at = parse_rate_limit_reset(detail)
                     if rate_limit_is_credit_exhausted(detail):
-                        account.note_balance_cooled(
+                        until = account.note_balance_cooled(
                             "HTTP 429 (credits exhausted)", detail=detail)
+                        if model and account.model_is_free(model):
+                            # Some catalogue-free (x0.00) models still require remain > 0
+                            # upstream and return 14018 on a 0-credit account. Park this
+                            # model until the same 04:00 wall so it stops retrying 14018
+                            # while truly zero-balance models (e.g. hy4flash-free) keep working.
+                            account.note_error(
+                                "HTTP 429 (credits exhausted)",
+                                model=model, until=until, detail=detail)
                         log("account %s credits exhausted (429/14018), parked until 04:00"
                             % account.uid[:8])
                         if session_key and POOL:
