@@ -2135,7 +2135,7 @@ class CodeArtsStream(object):
             self._raise_embedded(data)
             return
 
-    def _raise_embedded(self, data):
+    def _raise_embedded(self, data, in_stream=False):
         text = data.decode("utf-8", "replace")
         if text == "[DONE]":
             return
@@ -2156,6 +2156,14 @@ class CodeArtsStream(object):
             if ("request param is invalid" in lowered
                     or "request model is not multimodal" in lowered
                     or "tool function cannot empty" in lowered):
+                if in_stream:
+                    # 同一句话在两种位置含义不同：首包就被拒，说明请求确实不
+                    # 合法；流已经跑起来之后才吐，是上游中途放弃（实测这类
+                    # 失败集中在 138~142 秒，同样的请求重试往往就过了）。当
+                    # 成终态 400 会让客户端把整轮判为不可重试并放弃，所以这
+                    # 里改成 429——客户端按退避重试，账号只走软冷却。
+                    raise CodeArtsUpstreamError(
+                        message, status=429, code="UPSTREAM_STREAM_REJECTED")
                 raise CodeArtsBadRequest(message, status=400, code=str(code))
             raise CodeArtsUpstreamError(message, code=str(code))
 
@@ -2201,7 +2209,7 @@ class CodeArtsStream(object):
             if text == "[DONE]":
                 self._done = True
                 break
-            self._raise_embedded(data)
+            self._raise_embedded(data, in_stream=True)
             try:
                 payload = json.loads(text)
             except Exception:
