@@ -1,3 +1,14 @@
+## Unreleased
+
+- **视觉接口图片格式兼容转换（`image_format_policy`，默认 `auto`）**：
+  - 新增 [`wb_image_format.py`](../wb_image_format.py)：按 MIME + 文件魔数（不依赖扩展名）识别视觉接口常见的“不支持格式并集”（TIFF / SVG / AVIF / HEIC / HEIF / BMP / JP2 / ICO / TGA），按策略 `off | png | jpeg | auto` 统一转换为 PNG/JPEG。`auto` 规则：有透明通道、SVG/ICO、截图/文字/线条图输出 PNG；照片类（TIFF/BMP/HEIC/AVIF/JP2）输出 JPEG；无法判断时回退 PNG。
+  - 三个出口统一走同一实现：[`wb_proxy.py`](../wb_proxy.py) 的 `_payload_or_error`（JSON Base64 字段）、`_payload_or_error_for_media`（multipart 编辑上传）与 `build_upstream_body`（国际版/国内版兜底），以及 [`wb_codearts.py`](../wb_codearts.py) 的 `build_chat_body`（CodeArts shim）。只改图片字节与 MIME，不动身份头、字段顺序与业务参数。
+  - 转换失败返回 `415 unsupported_image_conversion: 原格式 -> 目标格式 失败原因`，不静默透传；超过 32MB / 40MP 或超时（20s，并发 2）拒绝转换，防解压炸弹。
+  - [`wb_settings.py`](../wb_settings.py) 新增 `image_format_policy()` / `set_image_format_policy()`，暴露到 `GET /settings` 与 `POST /settings/save`。
+  - [`dashboard.html`](../dashboard.html) 媒体页新增「图片兼容」子页（转换策略下拉 + 保存），中/英/正体中文三语词典同步。
+  - 测试：[`tests/_test_image_format.py`](../tests/_test_image_format.py)（策略解析、各格式转换、限额、失败路径、原格式透传）、[`tests/_test_codearts_bmp_image.py`](../tests/_test_codearts_bmp_image.py)（CodeArts BMP→PNG 与请求体集成）。README 套件数 358 → 360。
+- **全量测试**：**360 个套件：273 个 Python + 87 个 JS，360 passed, 0 failed, 0 skipped**。
+
 ## v2.4.4
 
 - **修复 `python -m wb_proxy` / `python wb_proxy.py` 启动下所有对话接口报 `503 no usable account` 的严重回归（[#79](https://github.com/niyouqianma/workbuddy2api-hub/issues/79)，感谢 [@xiaobai-Lethe](https://github.com/xiaobai-Lethe)、[@dw2286](https://github.com/dw2286)、[@Eswink](https://github.com/Eswink)）**：

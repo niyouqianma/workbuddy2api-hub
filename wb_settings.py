@@ -3698,6 +3698,29 @@ def set_local_web_tools(accounts_dir, enabled):
     return enabled
 
 
+IMAGE_FORMAT_POLICY_KEY = "image_format_policy"
+IMAGE_FORMAT_POLICIES = ("off", "png", "jpeg", "auto")
+
+
+def image_format_policy(accounts_dir):
+    """Vision image conversion policy: off / png / jpeg / auto (default auto)."""
+    raw = str(load(accounts_dir).get(IMAGE_FORMAT_POLICY_KEY) or "").strip().lower()
+    return raw if raw in IMAGE_FORMAT_POLICIES else "auto"
+
+
+def set_image_format_policy(accounts_dir, value):
+    """Persist the image format policy. Returns the stored value."""
+    text = str(value or "").strip().lower()
+    if text not in IMAGE_FORMAT_POLICIES:
+        raise ValueError("image_format_policy must be one of %s"
+                         % "/".join(IMAGE_FORMAT_POLICIES))
+    with _lock:
+        data = load(accounts_dir)
+        data[IMAGE_FORMAT_POLICY_KEY] = text
+        save(accounts_dir, data)
+    return text
+
+
 WEB_GATEWAY_KEY = "web_gateway"
 
 

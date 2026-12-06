@@ -1871,6 +1871,16 @@ def _flatten_content(content):
     return "".join(str(part.get("text") or "") for part in parts)
 
 
+def _normalize_bmp_images(messages):
+    """Compatibility shim: shared vision image policy handles BMP and friends."""
+    try:
+        import wb_image_format
+        accounts_dir = os.environ.get("ACCOUNTS_DIR") or None
+        return wb_image_format.normalize_payload({"messages": messages}, accounts_dir)
+    except Exception as exc:
+        raise CodeArtsBadRequest("图片格式转换失败：%s" % str(exc)[:120])
+
+
 def build_chat_body(payload, session_key=None):
     """把客户端载荷收敛成 CodeArts `/api/v2/chat/completions` 的请求体。"""
     if not isinstance(payload, dict):
@@ -1961,6 +1971,8 @@ def build_chat_body(payload, session_key=None):
     body["prompt_cache_key"] = chat_id
     body["stream"] = True
     body["tool_stream"] = True
+    # CodeArts deepseek 不接受 image/bmp 等格式：发出前按策略转码。
+    _normalize_bmp_images(body.get("messages"))
     return body
 
 

@@ -2539,6 +2539,21 @@ if(!window.__NEXT_UI__ && defaultConsoleLayout) {
     '最近任务': 'Recent tasks',
     '生视频是异步任务：提交后在这里看进度、失败原因与产物。每个 API Key 只看得到自己提交的任务。': 'Video generation is asynchronous: submission returns immediately, progress, failure reasons and artifacts show up here. Each API key only sees its own tasks.',
     '媒体能力（生图 / 生视频）': 'Media (image / video generation)',
+    '图片兼容': 'Image compatibility',
+    '图片格式兼容': 'Image format compatibility',
+    '视觉模型接口通常只接受': 'Vision model APIs usually only accept ',
+    '这里对': 'This converts ',
+    '做自动转换，': ' automatically, applying to all three exits (International / CN / CodeArts); it only affects input images, not image or video generation.',
+    '三个出口（国际版 / 国内版 / CodeArts）统一生效；只影响输入图片，不影响生图/生视频。': 'It applies to all three exits (International / CN / CodeArts); it only affects input images, not image or video generation.',
+    '转换策略': 'Conversion policy',
+    '自动（默认，按内容选 PNG/JPEG）': 'Auto (default, pick PNG/JPEG by content)',
+    '统一转 PNG': 'Always convert to PNG',
+    '统一转 JPEG': 'Always convert to JPEG',
+    '关闭（原样透传）': 'Off (pass through unchanged)',
+    '保存图片格式策略': 'Save image format policy',
+    '图片格式策略已保存': 'Image format policy saved',
+    '已关闭：不支持的格式将原样转发，可能被上游拒绝。': 'Off: unsupported formats are forwarded as-is and may be rejected upstream.',
+    '只影响输入图片；三个出口统一按该策略转换。': 'Only affects input images; all three exits convert under this policy.',
     '网关始终提供': 'The gateway always serves',
     '。请求优先使用 API Key 绑定的出口；': '. Requests prefer the exit bound to the API key;',
     '未绑定时自动选择当前有可用媒体账号的出口。': 'when unbound, it automatically chooses an exit with available media accounts.',
@@ -10195,6 +10210,33 @@ html:not([data-ui="next"]) .settings-cat-bar{
         <button class="sec mini" onclick="loadMediaModels(true)">重新读取</button>
       </div>
       <div id="mediaModelsList" class="table-wrap"></div>
+    </section>
+
+    <section id="mediaImageFormatSection">
+      <div class="tw-section-head tw-block">
+        <h2 class="tw-section-title">图片格式兼容 <em id="setImageFormatState"></em></h2>
+        <div class="tw-help">
+          视觉模型接口通常只接受 <code>png / jpeg / gif / webp</code>。这里对
+          <code>TIFF / SVG / AVIF / HEIC / BMP / JP2 / ICO / TGA</code> 做自动转换，
+          三个出口（国际版 / 国内版 / CodeArts）统一生效；只影响输入图片，不影响生图/生视频。
+        </div>
+      </div>
+      <div class="tw-settings-grid">
+        <div class="tw-field tw-field-wide">
+          <div class="tw-field-label">转换策略</div>
+          <select id="setImageFormatPolicy" class="tw-control"
+                  title="对视觉接口不支持的图片格式（TIFF/SVG/AVIF/HEIC/BMP/JP2/ICO/TGA）自动转换">
+            <option value="auto">自动（默认，按内容选 PNG/JPEG）</option>
+            <option value="png">统一转 PNG</option>
+            <option value="jpeg">统一转 JPEG</option>
+            <option value="off">关闭（原样透传）</option>
+          </select>
+        </div>
+      </div>
+      <div class="tw-form-actions tw-mt-3">
+        <button onclick="saveImageFormatPolicy(this)">保存图片格式策略</button>
+        <span id="setImageFormatHint" class="tw-inline-note"></span>
+      </div>
     </section>
 
     <section>
@@ -21130,6 +21172,42 @@ const MEDIA_STATUS_BADGE = {
   completed: 'ok', failed: 'bad'
 };
 
+async function loadMediaImageFormat(){
+  try{
+    const data = await getJSON('/settings');
+    if(data) applyImageFormatSettings(data);
+  }catch(e){}
+}
+
+function applyImageFormatSettings(settings){
+  const select = document.getElementById('setImageFormatPolicy');
+  if(select && settings && settings.image_format_policy) {
+    select.value = String(settings.image_format_policy);
+  }
+  const hint = document.getElementById('setImageFormatHint');
+  if(hint){
+    const value = select ? select.value : 'auto';
+    hint.textContent = value === 'off'
+      ? '已关闭：不支持的格式将原样转发，可能被上游拒绝。'
+      : '只影响输入图片；三个出口统一按该策略转换。';
+  }
+}
+
+async function saveImageFormatPolicy(btn){
+  const select = document.getElementById('setImageFormatPolicy');
+  if(!select) return;
+  if(btn) btn.disabled = true;
+  try{
+    const res = await postJSON('/settings/save', {image_format_policy: select.value});
+    toast('图片格式策略已保存', 'ok');
+    if(res) applyImageFormatSettings(res);
+  }catch(e){
+    toast('保存失败: ' + e.message, 'bad');
+  }finally{
+    if(btn) btn.disabled = false;
+  }
+}
+
 function applyMediaSettings(media, settings){
   const cfg = media || {};
   const all = settings || {};
@@ -31724,7 +31802,8 @@ if (typeof SORT_DENY_TABLES !== 'undefined' && SORT_DENY_TABLES && SORT_DENY_TAB
     return [
       { key: 'tasks', title: '任务记录', section: q(page, '#mediaTasksSection') },
       { key: 'models', title: '可用模型', section: q(page, '#mediaModelsSection') },
-      { key: 'settings', title: '限额与音频配置', section: settingsSection }
+      { key: 'settings', title: '限额与音频配置', section: settingsSection },
+      { key: 'imagefmt', title: '图片兼容', section: q(page, '#mediaImageFormatSection') }
     ].filter(function(group){ return !!group.section; });
   }
 
@@ -31735,6 +31814,7 @@ if (typeof SORT_DENY_TABLES !== 'undefined' && SORT_DENY_TABLES && SORT_DENY_TAB
       if(key === 'tasks' && typeof window.loadMediaTasks === 'function') window.loadMediaTasks(false);
       if(key === 'models' && typeof window.loadMediaModels === 'function') window.loadMediaModels(false);
       if(key === 'settings' && typeof window.loadMediaSettings === 'function') window.loadMediaSettings();
+      if(key === 'imagefmt' && typeof window.loadMediaImageFormat === 'function') window.loadMediaImageFormat();
     } catch(e){}
   }
 

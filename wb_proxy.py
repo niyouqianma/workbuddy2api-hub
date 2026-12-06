@@ -103,6 +103,7 @@ import wb_usage_io
 import wb_keyquota
 from wb_usage_board import UsageBoard
 import wb_settings
+import wb_image_format
 import wb_webprompts
 import wb_tiers
 import wb_upstream_pool
@@ -13429,6 +13430,7 @@ def runtime_settings_view():
         "daily_chat_web_fallback_activity":
             wb_settings.daily_chat_web_fallback_activity(ACCOUNTS_DIR),
         "local_web_tools": wb_settings.local_web_tools(ACCOUNTS_DIR),
+        "image_format_policy": wb_settings.image_format_policy(ACCOUNTS_DIR),
         "web_gateway": wb_settings.web_gateway(ACCOUNTS_DIR),
         "remaining_priority_enabled":
             wb_settings.remaining_priority_enabled(ACCOUNTS_DIR),
@@ -17827,6 +17829,11 @@ def build_upstream_body(payload):
     body["stream"] = True
     if "stream_options" not in body:
         body["stream_options"] = {"include_usage": True}
+    try:
+        wb_image_format.normalize_payload(
+            {"messages": body.get("messages") or []}, ACCOUNTS_DIR)
+    except wb_image_format.ImageConversionError as exc:
+        raise ValueError(str(exc))
     return body
 
 
@@ -26717,12 +26724,30 @@ class Handler(BaseHTTPRequestHandler):
             raise
         except Exception:
             raise BadJSON()
+    def _normalize_image_payload(self, payload):
+        """Convert unsupported vision image formats per image_format_policy.
+
+        Runs after the body is parsed and before any route sees it, so both
+        JSON data URLs and `/v1/images/edits` multipart (already turned into
+        data URLs by wb_media) follow one code path. Conversion failure is a
+        clear 415 instead of forwarding bytes the upstream rejects.
+        """
+        if not isinstance(payload, dict):
+            return payload
+        try:
+            wb_image_format.normalize_payload(payload, ACCOUNTS_DIR)
+        except wb_image_format.ImageConversionError as exc:
+            self._error(415, str(exc), "invalid_request_error")
+            return None
+        return payload
+
     def _payload_or_error(self, allow_list=False):
         """Read the body, replying with the right error and returning None."""
         configured_mb = wb_settings.max_payload_mb(ACCOUNTS_DIR)
         limit = configured_mb * 1024 * 1024 if configured_mb is not None else MAX_PAYLOAD_BYTES
         try:
-            return self._read_payload(max_bytes=limit, allow_list=allow_list)
+            return self._normalize_image_payload(
+                self._read_payload(max_bytes=limit, allow_list=allow_list))
         except BodyTooLarge as exc:
             self._reject_body_after_reply = True
             message = ("payload too large (%d bytes > %d limit)"
@@ -27527,12 +27552,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._error(400, "invalid multipart body", "invalid_request_error")
                 return None
             try:
-                return wb_media.parse_edit_multipart(raw, content_type)
+                return self._normalize_image_payload(
+                    wb_media.parse_edit_multipart(raw, content_type))
             except wb_media.MediaError as exc:
                 self._media_error(exc)
                 return None
         try:
-            return self._read_payload(max_bytes=limit, allow_list=False)
+            return self._normalize_image_payload(
+                self._read_payload(max_bytes=limit, allow_list=False))
         except BodyTooLarge as exc:
             self._reject_body_after_reply = True
             self._error(413, "payload too large (%d bytes > %d limit)" % (exc.length, limit),
@@ -29099,6 +29126,12 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 return self._error(400, str(exc), "invalid_request_error")
             reply["daily_chat_web_concurrency"] = raw
+        if "image_format_policy" in payload:
+            try:
+                reply["image_format_policy"] = wb_settings.set_image_format_policy(
+                    ACCOUNTS_DIR, payload.get("image_format_policy"))
+            except ValueError as exc:
+                return self._error(400, str(exc), "invalid_request_error")
         if "daily_chat_models" in payload:
             # Ordered candidate list: first entry runs first, the rest are the
             # fallback combination. An empty list means "automatic". Every id
@@ -33213,6 +33246,12 @@ def main():
     if _probe_running_instance(args):
         return
     api_key_generated = _bootstrap_runtime(args)
+    try:
+        wb_image_format.set_logger(
+            lambda event: log("image format: %s" % json.dumps(event, ensure_ascii=False),
+                              tag="media"))
+    except Exception:
+        pass
     if _report_first_run(args):
         return
     _log_startup_summary(args, api_key_generated)
