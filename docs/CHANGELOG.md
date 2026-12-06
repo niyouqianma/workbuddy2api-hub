@@ -1,3 +1,7 @@
+## Unreleased
+
+- **CodeArts 上游 5xx 如实透传 + 一次退避重试**：新增 `wb_codearts.CodeArtsServerError` 区分“后端临时超时/过载（如 504 Backend timeout）”与账号问题；`open_chat` 对 5xx 仅做 1 次退避重试且不打账号冷却；`wb_proxy.upstream_failure_response` 把 504 原样透传（不再压成 502）并记录 `account_uid`（[`tests/_test_codearts_5xx_status.py`](../tests/_test_codearts_5xx_status.py)）。
+
 ## v2.4.4
 
 - **修复 `python -m wb_proxy` / `python wb_proxy.py` 启动下所有对话接口报 `503 no usable account` 的严重回归（[#79](https://github.com/niyouqianma/workbuddy2api-hub/issues/79)，感谢 [@xiaobai-Lethe](https://github.com/xiaobai-Lethe)、[@dw2286](https://github.com/dw2286)、[@Eswink](https://github.com/Eswink)）**：

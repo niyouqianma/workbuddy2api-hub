@@ -237,6 +237,23 @@ class CodeArtsUpstreamError(CodeArtsError):
     """上游 HTTP 200 但 SSE 内嵌业务错误（排队/TPM/模型未注册等）。"""
 
 
+class CodeArtsServerError(CodeArtsError):
+    """上游 HTTP 5xx（如 504 Backend timeout）。
+
+    与业务错误分开：这是「上游后端临时超时/过载」，不是账号问题、也不该给账号
+    打冷却；网关应把它如实透传为对应 5xx（如 504），并可做一次退避重试。
+    携带 account_uid 便于用量行归因。
+    """
+    def __init__(self, message, status=502, account_uid=None, retryable=True):
+        super(CodeArtsServerError, self).__init__(message, status=status)
+        try:
+            self.http_status = int(status or 502)
+        except (TypeError, ValueError):
+            self.http_status = 502
+        self.account_uid = account_uid
+        self.retryable = retryable
+
+
 # ---------------------------------------------------------------------------
 # 配置
 # ---------------------------------------------------------------------------
@@ -2477,6 +2494,11 @@ def _client_chat(acct, body, session_key):
                 raise CodeArtsBadRequest(message, status=exc.code)
             if exc.code == 429:
                 raise CodeArtsUpstreamError(message, status=exc.code, code="429")
+            if isinstance(exc.code, int) and exc.code >= 500:
+                # 504 Backend timeout / 502 / 503：上游后端临时问题，不是账号坏。
+                raise CodeArtsServerError(
+                    "CodeArts 返回 HTTP %s：%s" % (exc.code, message),
+                    status=exc.code, account_uid=getattr(acct, "uid", None))
             raise CodeArtsError("CodeArts 返回 HTTP %s：%s" % (exc.code, message),
                                 status=exc.code)
         except (urllib.error.URLError, socket.timeout, TimeoutError,
@@ -2514,6 +2536,12 @@ def _client_chat(acct, body, session_key):
     raise last_error or CodeArtsUpstreamError("CodeArts 并发会话已满")
 
 
+#: 上游 5xx 的一次退避重试：次数与基础退避（秒）。每次尝试可能耗满上游
+#: 60s 超时，所以只重试 1 次，避免放大等待。
+SERVER_RETRY_MAX = 1
+SERVER_RETRY_BACKOFF = 2.0
+
+
 def _busy_wait_seconds(config):
     """池内排队等待并发名额的上限（秒）。0 表示不等，立即回 429。"""
     return _positive_float((config or {}).get("busy_wait_seconds"),
@@ -2542,6 +2570,7 @@ def open_chat(config, body, session_key=None, allowed_accounts=None):
     model = body.get("model") or ""
     exclude = set()
     last_error = None
+    server_retries = 0
     attempts = max(2, len(pool.accounts) + 1)
     wait_started = time.time()
     wait_deadline = wait_started + _busy_wait_seconds(config)
@@ -2632,6 +2661,16 @@ def open_chat(config, body, session_key=None, allowed_accounts=None):
             pool.release(acct)
             exclude.add(acct.uid)
             last_error = exc
+        except CodeArtsServerError as exc:
+            # 上游 5xx（如 504 Backend timeout）：临时后端问题，不打账号冷却。
+            # 只做有限次退避重试（默认 1 次），仍失败则如实抛给网关（映射成 504）。
+            pool.release(acct)
+            last_error = exc
+            if getattr(exc, "retryable", True) and server_retries < SERVER_RETRY_MAX:
+                server_retries += 1
+                time.sleep(SERVER_RETRY_BACKOFF * server_retries)
+                continue
+            raise
         except CodeArtsUnavailable as exc:
             # 连接层错误（Connection reset / TLS BAD_RECORD_MAC / Remote end
             # closed）说的是「本机到华为云的这条链路此刻不通」，不是「这个号
