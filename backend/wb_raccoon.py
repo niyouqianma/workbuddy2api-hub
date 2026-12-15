@@ -32,6 +32,7 @@ import uuid
 import wb_settings
 import wb_go_outbound
 import wb_identity
+import wb_provider_catalog
 import wb_socks5
 import wb_time
 
@@ -2671,6 +2672,19 @@ def fetch_models(acct, cfg=None, timeout=20.0):
     with acct._models_lock:
         acct.models = models
         acct.models_fetched_at = time.time()
+        try:
+            hidden = bool(cfg.get("include_upstream_hidden", True))
+            routing = []
+            for item in models:
+                mid = item.get("id") if isinstance(item, dict) else ""
+                if (item.get("is_image") or is_image_model(mid) or
+                        (not hidden and item.get("visible", True) is False)):
+                    continue
+                routing.append(mid)
+            wb_provider_catalog.save_models(
+                acct.pool.folder, acct.uid, routing, now=acct.models_fetched_at)
+        except (OSError, TypeError, ValueError):
+            pass
     return models
 
 

@@ -9,8 +9,9 @@ import (
 	"workbuddy2api-hub/wb-gateway/internal/dispatch"
 )
 
-// Only the offline, non-benefit CodeArts seeds are safe before discovery.
-// Raccoon permits sn- direct requests only when the whole family is usable.
+// Only the offline, non-benefit CodeArts seeds are safe before discovery or
+// when provider-catalog.json is absent/invalid. Raccoon permits sn- direct
+// requests only when the whole family is usable.
 var diskCodeArtsSeeds = []string{
 	"GLM-5.2", "GLM-5.2-ArkTS-SPARK", "GLM-5.1", "GLM-4.7",
 	"OpenPangu-2.0-Pro", "OpenPangu-2.0-Flash",
@@ -139,6 +140,7 @@ func diskThirdPartyRows(dir, realm string, cfg diskFields, slots map[string]stri
 		return nil, nil
 	}
 	docs := readCredentials(dir, realm)
+	catalog := readProviderCatalogModels(dir)
 	var rows []dispatch.Account
 	for _, id := range diskProviderIDs(docs) {
 		d := docs[id]
@@ -181,7 +183,14 @@ func diskThirdPartyRows(dir, realm string, cfg diskFields, slots map[string]stri
 		for mid := range unavailable[id] {
 			stamp.denied[mid] = true
 		}
-		if realm == "codearts" {
+		discovered := catalog[id]
+		if len(discovered) > 0 {
+			for _, mid := range discovered {
+				if !stamp.denied[strings.ToLower(mid)] {
+					a.Models = append(a.Models, mid)
+				}
+			}
+		} else if realm == "codearts" {
 			for _, mid := range diskCodeArtsSeeds {
 				if !stamp.denied[strings.ToLower(mid)] {
 					a.Models = append(a.Models, mid)

@@ -1,3 +1,7 @@
+## Go 分支未发布
+
+- Go 自治模式下将 CodeArts/小浣熊的账号级模型发现目录持久化到 `accounts/{realm}/provider-catalog.json`，网关读取后继续应用禁用/不可用过滤；修复 CodeArts DeepSeek 与 Raccoon `raccoon-*` 模型因本地模型白名单未同步而返回 `503 admission denied` 的问题。Persist per-account discovered CodeArts/Raccoon chat catalogs under `accounts/{realm}/provider-catalog.json` for the Go autonomous dispatcher while keeping existing disabled/unusable filtering, fixing local `503 admission denied` failures for CodeArts DeepSeek and Raccoon `raccoon-*` models.
+
 ## v2.7.3
 
 - M21–M30 增加独立网关断流恢复和用量待核对记录。配置读取遇到并发写入时短暂重试，失败时拒绝推理。
@@ -1720,4 +1724,3 @@ Windows 便携包补一个可选的前台窗口启动入口：默认仍是静默
 ## v1.4.5
 
 - **GPT 系列流式 Token 与生成速度修复**：忽略中间帧全 0 的 usage 占位，并加入断流 Fallback 估算，修复 `gpt-5.6-luna` / `gpt-6-astra` 等模型输入输出为 0、生成速度缺失的问题。
-
