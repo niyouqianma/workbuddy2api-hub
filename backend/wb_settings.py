@@ -3606,6 +3606,28 @@ def set_daily_activity_enabled(accounts_dir, enabled):
     return enabled
 
 
+def intl_checkin_enabled(accounts_dir):
+    """Whether the scheduler runs the intl daily check-in (off by default).
+
+    Off unless the operator explicitly turns it on: this is a new upstream
+    action for existing international accounts, so an install that never
+    touched the switch keeps its previous behaviour. Manual check-in in the
+    panel still works, because that is an explicit operator action.
+    """
+    value = load(accounts_dir).get("intl_checkin")
+    return value is True
+
+
+def set_intl_checkin_enabled(accounts_dir, enabled):
+    """Persist the international daily check-in switch. Returns the boolean."""
+    enabled = bool(enabled)
+    with _lock:
+        data = load(accounts_dir)
+        data["intl_checkin"] = enabled
+        save(accounts_dir, data)
+    return enabled
+
+
 def daily_chat_web(accounts_dir):
     """Whether the intl daily check-in also opens a web-channel conversation.
 

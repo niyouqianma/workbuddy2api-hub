@@ -205,13 +205,18 @@ def realm(app, handler, payload):
 
 def accounts_checkin(app, payload):
     uid = payload.get("uid")
+    # 批量默认仍是国内版（老面板的「一键国内版签到」不带 realm）；国际版入口
+    # 显式传 realm=intl，只处理国际版账号。
+    realm_filter = str(payload.get("realm") or "cn").strip().lower()
+    if realm_filter not in ("cn", "intl"):
+        realm_filter = "cn"
     app.invalidate_tasks_cache()          # 签到会改连续打卡状态，成长任务快照随之作废
     # 只挑有个人成长体系的号：静态 API Key 与企业号都没有，签到端点对它们
     # 一律拒绝，发过去只是白烧一次上游请求。
     # 任务开关（#521）同样要遵守：停用任务参与的号不跑签到。
     targets = ([app.POOL.get(uid)] if uid
                else [a for a in (app.POOL.accounts if app.POOL else [])
-                     if a.realm == "cn"
+                     if a.realm == realm_filter
                      and a.task_active()
                      and not a.uses_enterprise_billing()])
     targets = [a for a in targets if a is not None]

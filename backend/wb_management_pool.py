@@ -770,7 +770,7 @@ def credits_remain_of(account):
 
 
 def checkin_today_of(account):
-    """今天有没有完成 Buddy 加油站签到（那 100 积分）。
+    """今天有没有完成每日签到（国内版 Buddy 加油站 100 积分 / 国际版 25~200 积分）。
 
     两个来源，按**时间先后**取结论，不能只认其中一个：
 
