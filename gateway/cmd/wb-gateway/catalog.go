@@ -45,16 +45,20 @@ func (d *deepEngine) catalog(w http.ResponseWriter, r *http.Request) {
 	if k, ok := dispatch.RouteKey(cfg, secret); ok && k.Realm != "" {
 		realm = k.Realm
 	}
-	models, ok := dispatch.Catalog(cfg, secret, routeLower(realm), catalogAliases(p, routeLower(realm)))
+	realm = routeLower(realm)
+	aliases := catalogAliases(p, realm)
+	models, ok := dispatch.Catalog(cfg, secret, realm, aliases)
 	if !ok {
 		fail(401, "invalid API key")
 		return
 	}
-	data := make([]map[string]string, 0, len(models))
-	for _, id := range models {
-		data = append(data, map[string]string{"id": id, "object": "model", "owned_by": "workbuddy"})
-	}
+	meta, source := readCatalogMetadata(p.AccountsDir, realm)
+	data := catalogModelEntries(models, aliases, meta, realm)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": data})
+	payload := map[string]any{"object": "list", "data": data, "realm": realm}
+	if source != nil {
+		payload["catalog"] = source
+	}
+	json.NewEncoder(w).Encode(payload)
 }

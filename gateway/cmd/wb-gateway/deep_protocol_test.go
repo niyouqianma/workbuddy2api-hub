@@ -32,6 +32,15 @@ func TestChatStoreOptOut(t *testing.T) {
 	}
 }
 
+func TestDeepProtocolPreservesClientReasoningEffort(t *testing.T) {
+	plan, out := protocolTestPlan(t, "chat",
+		`{"messages":[{"role":"user","content":"hi"}],"reasoning_effort":"max"}`,
+		"deepseek-v4.1-flash")
+	if plan.Effort != "max" || out["reasoning_effort"] != "max" {
+		t.Fatalf("effort=%q body=%v", plan.Effort, out["reasoning_effort"])
+	}
+}
+
 func TestCustomPromptAcrossRoutes(t *testing.T) {
 	for _, tc := range []struct{ route, raw string }{
 		{"chat", `{"messages":[{"role":"system","content":"old"},{"role":"user","content":"hello"}]}`},

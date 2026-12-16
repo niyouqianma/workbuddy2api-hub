@@ -548,6 +548,7 @@ func (g *gateway) deepRequest(w http.ResponseWriter, r *http.Request, routeName 
 		}
 	}()
 	var usage map[string]any
+	var effort string
 	var final []byte
 	var contentType string
 	var errKind string
@@ -555,6 +556,7 @@ func (g *gateway) deepRequest(w http.ResponseWriter, r *http.Request, routeName 
 	outcome := "completed"
 	streaming, _ := body["stream"].(bool)
 	for {
+		effort = ""
 		var code int
 		lease, code, err = d.pool.AcquireLive(r.Context(), load, quota)
 		if err != nil {
@@ -599,6 +601,7 @@ func (g *gateway) deepRequest(w http.ResponseWriter, r *http.Request, routeName 
 				return
 			}
 			plan.EchoModel = requested
+			effort = plan.Effort
 			plan.Upstream.URL = a.URL
 			plan.Upstream.Proxy = a.Proxy
 			plan.Upstream.AccountUID = a.UID
@@ -773,7 +776,7 @@ func (g *gateway) deepRequest(w http.ResponseWriter, r *http.Request, routeName 
 	} else if kind == "embeddings" {
 		kind = "embedding"
 	}
-	row := deepRow(rid, lease, model, requested, kind, outcome, status, usage, start, first, streaming, len(input.Exclude) > 0)
+	row := deepRow(rid, lease, model, requested, kind, outcome, status, usage, start, first, streaming, len(input.Exclude) > 0, effort)
 	failureMessage := "upstream request failed"
 	if outcome == "upstream_aborted" && len(usage) == 0 {
 		failureMessage = "upstream interrupted; usage pending review"
@@ -853,7 +856,7 @@ func removeSystem(body map[string]any) {
 	}
 }
 
-func deepRow(id string, l *dispatch.Lease, model, requested, kind, outcome string, status int, usage map[string]any, start time.Time, first time.Duration, stream, retry bool) map[string]any {
+func deepRow(id string, l *dispatch.Lease, model, requested, kind, outcome string, status int, usage map[string]any, start time.Time, first time.Duration, stream, retry bool, effort string) map[string]any {
 	now := time.Now()
 	row := map[string]any{"at": float64(now.UnixMilli()) / 1000, "iso": now.Format("2006-01-02T15:04:05"), "request_id": id, "gateway_event_id": id + ":0", "key": l.Key.ID, "account": l.Account.UID, "realm": l.Account.Realm, "model": model, "kind": kind, "stream": stream, "outcome": outcome, "status": status, "auto_retry": retry, "elapsed_ms": now.Sub(start).Milliseconds(), "engine": "go"}
 	if outcome != "completed" {
@@ -861,6 +864,9 @@ func deepRow(id string, l *dispatch.Lease, model, requested, kind, outcome strin
 	}
 	if requested != "" && requested != model {
 		row["requested_model"] = requested
+	}
+	if effort != "" {
+		row["reasoning_effort"] = effort
 	}
 	if first > 0 {
 		row["ttft_ms"] = first.Milliseconds()
