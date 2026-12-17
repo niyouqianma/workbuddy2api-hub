@@ -148,6 +148,43 @@ func TestDeepProtocolClientHints(t *testing.T) {
 	}
 }
 
+func TestDeepProtocolChatClientHints(t *testing.T) {
+	const model = "deepseek-v4.1-flash"
+	for _, raw := range []string{
+		`{"messages":[{"role":"user","content":"hi"}],"verbosity":"high"}`,
+		`{"messages":[{"role":"user","content":"hi"}],"reasoning_summary":"auto"}`,
+		`{"messages":[{"role":"user","content":"hi"}],"extra_vars":{"harnessMetadata":"{}","initiator":"user","interactionType":"prompt"}}`,
+		`{"messages":[{"role":"user","content":"hi","agent":"cli","conversationRequestId":"r1","extra_fields":{"_meta":{"k":"v"}}}]}`,
+		`{"messages":[{"role":"user","content":"read a.txt","agent":"cli"},` +
+			`{"role":"assistant","tool_calls":[{"id":"c1","type":"function","function":{"name":"Read","arguments":"{}"}}],"messageId":"m1","traceId":"t1","model":"m","requestModelId":"m","requestModelName":"M","stepSeq":1},` +
+			`{"role":"tool","tool_call_id":"c1","content":"ok","agent":"cli","messageId":"m1","stepSeq":1}]}`,
+	} {
+		plan, err := deepProtocol("chat", protocolTestBody(t, raw), model, "")
+		if err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		for _, k := range []string{"verbosity", "reasoning_summary", "extra_vars", "harnessMetadata", "agent", "conversationRequestId", "messageId", "traceId", "requestModelId", "requestModelName", "stepSeq", "extra_fields"} {
+			if bytes.Contains(plan.Upstream.Body, []byte(`"`+k+`"`)) {
+				t.Fatalf("%s forwarded: %s", k, plan.Upstream.Body)
+			}
+		}
+	}
+	for _, raw := range []string{
+		`{"messages":[{"role":"user","content":"hi"}],"verbosity":"loud"}`,
+		`{"messages":[{"role":"user","content":"hi"}],"verbosity":1}`,
+		`{"messages":[{"role":"user","content":"hi"}],"reasoning_summary":"everything"}`,
+		`{"messages":[{"role":"user","content":"hi"}],"extra_vars":"x"}`,
+		`{"messages":[{"role":"user","content":"hi","agent":1}]}`,
+		`{"messages":[{"role":"user","content":"hi","extra_fields":"x"}]}`,
+		`{"messages":[{"role":"user","content":"hi","stepSeq":"1"}]}`,
+		`{"messages":[{"role":"user","content":"hi","unknown":"x"}]}`,
+	} {
+		if _, err := deepProtocol("chat", protocolTestBody(t, raw), model, ""); err != errProtocolField {
+			t.Fatalf("%s: want errProtocolField, got %v", raw, err)
+		}
+	}
+}
+
 func TestDeepProtocolResponsesReplay(t *testing.T) {
 	p, out := protocolTestPlan(t, "responses", `{
  "model":"public","stream":true,"instructions":"client instruction","store":false,
