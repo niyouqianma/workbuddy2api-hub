@@ -20,14 +20,17 @@ import (
 )
 
 type Input struct {
-	Cost             float64  `json:"cost,omitempty"`
-	SkipSessionGuard bool     `json:"-"`
-	SkipCreditGuard  bool     `json:"-"`
-	Secret           string   `json:"secret"`
-	Realm            string   `json:"realm"`
-	Model            string   `json:"model"`
-	Session          string   `json:"session"`
-	Exclude          []string `json:"exclude"`
+	Cost             float64 `json:"cost,omitempty"`
+	SkipSessionGuard bool    `json:"-"`
+	SkipCreditGuard  bool    `json:"-"`
+	Secret           string  `json:"secret"`
+	Realm            string  `json:"realm"`
+	Model            string  `json:"model"`
+	// Requested is the client-facing model before alias / unified-model
+	// resolution. Key model restrictions accept either spelling.
+	Requested string   `json:"-"`
+	Session   string   `json:"session"`
+	Exclude   []string `json:"exclude"`
 }
 
 type Config struct {
@@ -607,7 +610,8 @@ reload:
 			in.Realm = k.Realm
 		}
 		in.Model = strings.ToLower(strings.TrimSpace(in.Model))
-		if !allows(k.Models, in.Model) {
+		in.Requested = strings.ToLower(strings.TrimSpace(in.Requested))
+		if !allows(k.Models, in.Model) && !allows(k.Models, in.Requested) {
 			return nil, http.StatusForbidden, errors.New("model not permitted")
 		}
 		accounts := candidates(cfg, k, in)

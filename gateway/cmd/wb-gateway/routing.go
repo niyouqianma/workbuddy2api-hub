@@ -74,7 +74,7 @@ func routeCandidates(p *deepPolicy, cfg dispatch.Config, secret, requested, expl
 			if routes, ok := p.RouteModels[a.UID]; ok {
 				a.Models = routes["chat"]
 			}
-			if key.Serves(a, model) {
+			if key.Serves(a, model, requested) {
 				supported[realm] = true
 				break
 			}

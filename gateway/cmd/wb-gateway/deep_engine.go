@@ -507,7 +507,7 @@ func (g *gateway) deepRequest(w http.ResponseWriter, r *http.Request, routeName 
 		if realm == "raccoon" {
 			session = ""
 		}
-		input = dispatch.Input{Exclude: input.Exclude, Secret: secret, Model: model, Realm: realm, Session: session}
+		input = dispatch.Input{Exclude: input.Exclude, Secret: secret, Model: model, Requested: requested, Realm: realm, Session: session}
 		d.projectCreditCosts(p, &cfg, &input, routeName, chat, videoRead, body)
 		return cfg, input, nil
 	}
