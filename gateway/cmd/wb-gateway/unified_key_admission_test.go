@@ -1,6 +1,8 @@
 package main
 
 import (
+	"database/sql"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +35,8 @@ func TestUnifiedModelKeyAdmission(t *testing.T) {
 	g := newGateway(bootstrap{Token: "local", Epoch: "test", Internal: "http://127.0.0.1:1", NativeRoutes: []string{"chat"}})
 	defer g.transport.CloseIdleConnections()
 	defer g.upstream.CloseIdleConnections()
-	g.deep = mediaEngine(t, mediaDB(t), "test")
+	dbFile := mediaDB(t)
+	g.deep = mediaEngine(t, dbFile, "test")
 	g.deep.standalone = true
 
 	p := &deepPolicy{Default: "cn", Upstream: defaultUpstreamTimeouts()}
@@ -70,6 +73,22 @@ func TestUnifiedModelKeyAdmission(t *testing.T) {
 	if body, _ := upstreamModel.Load().(string); !strings.Contains(body, `"model":"deepseek-v4.1-flash"`) {
 		t.Fatalf("upstream body did not use mapped target: %s", body)
 	}
+	db, err := sql.Open("sqlite", dbFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var rawBytes []byte
+	if err = db.QueryRow("SELECT raw FROM events ORDER BY id DESC LIMIT 1").Scan(&rawBytes); err != nil {
+		t.Fatal(err)
+	}
+	var row map[string]any
+	if err = json.Unmarshal(rawBytes, &row); err != nil {
+		t.Fatal(err)
+	}
+	if row["unified_name"] != "deepseek-flash" {
+		t.Fatalf("ledger row unified_name = %v, want deepseek-flash (row=%v)", row["unified_name"], row)
+	}
 }
 
 func TestUnifiedModelKeyRoutingAndCatalog(t *testing.T) {
@@ -99,5 +118,31 @@ func TestUnifiedModelKeyRoutingAndCatalog(t *testing.T) {
 	ids, ok := dispatch.Catalog(p.Config, "fixture", "cn", catalogAliases(p, "cn"))
 	if !ok || !slices.Contains(ids, "deepseek-flash") || !slices.Contains(ids, "deepseek-v4.1-flash") {
 		t.Fatalf("catalog = %v (ok=%t), want unified name and target", ids, ok)
+	}
+}
+
+func TestUnifiedModelUsageNameOnlyMarksUnifiedHits(t *testing.T) {
+	p := &deepPolicy{Aliases: map[string]string{"operator-alias": "deepseek-v4.1-flash"}}
+	p.UnifiedModelsEnabled = true
+	p.UnifiedModels = map[string]map[string]string{
+		"deepseek-flash": {"cn": "deepseek-v4.1-flash", "codearts": "deepseek-v4.1-flash-1017"},
+	}
+	for _, tc := range []struct {
+		requested, realm, model, want string
+	}{
+		{"deepseek-flash", "cn", "deepseek-v4.1-flash", "deepseek-flash"},
+		{"deepseek-v4.1-flash-1017", "cn", "deepseek-v4.1-flash", "deepseek-v4.1-flash-1017"},
+		{"deepseek-v4.1-flash", "cn", "deepseek-v4.1-flash", ""},
+		{"operator-alias", "cn", "deepseek-v4.1-flash", ""},
+		{"unknown", "cn", "unknown", ""},
+		{"deepseek-flash", "intl", "deepseek-flash", ""},
+	} {
+		if got := routeUnifiedName(p, tc.requested, tc.realm, tc.model); got != tc.want {
+			t.Fatalf("routeUnifiedName(%q,%q,%q)=%q want %q", tc.requested, tc.realm, tc.model, got, tc.want)
+		}
+	}
+	p.UnifiedModelsEnabled = false
+	if got := routeUnifiedName(p, "deepseek-flash", "cn", "deepseek-v4.1-flash"); got != "" {
+		t.Fatalf("disabled table marked unified_name=%q", got)
 	}
 }

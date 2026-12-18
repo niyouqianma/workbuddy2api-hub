@@ -807,6 +807,11 @@ func (g *gateway) deepRequest(w http.ResponseWriter, r *http.Request, routeName 
 		kind = "embedding"
 	}
 	row := deepRow(rid, lease, model, requested, kind, outcome, status, usage, start, first, streaming, len(input.Exclude) > 0, effort)
+	if chat {
+		if unified := routeUnifiedName(p, requested, lease.Account.Realm, model); unified != "" {
+			row["unified_name"] = unified
+		}
+	}
 	failureMessage := "upstream request failed"
 	if outcome == "upstream_aborted" && len(usage) == 0 {
 		failureMessage = "upstream interrupted; usage pending review"
