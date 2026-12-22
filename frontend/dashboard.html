@@ -19909,7 +19909,7 @@ async function _runOneModelProbe(id, realm, signal){
   try {
     const resp = await fetch('/catalog/test-models', {
       method: 'POST',
-      headers: Object.assign({'Content-Type': 'application/json'}, (typeof panelAuthHeaders === 'function' ? panelAuthHeaders() : {})),
+      headers: authHeaders({'Content-Type': 'application/json'}),
       body: JSON.stringify({realm, models: [{id, realm}]}),
       signal
     });
