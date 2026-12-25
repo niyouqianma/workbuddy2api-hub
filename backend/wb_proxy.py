@@ -944,6 +944,11 @@ _init_classic_messages_http(_management_runtime)
 _init_classic_chat(_management_runtime)
 _init_classic_providers(_management_runtime)
 
+# 保号护栏（默认关，settings guardrail_enabled / WB_GUARDRAIL_ENABLED 开启）：
+# 请求体量告警 + 每 key/账号分钟节流。详见 backend/wb_guardrail.py。
+import wb_guardrail
+wb_guardrail.install(_management_runtime)
+
 # The canonical alias is registered early; the helpers can use it only now.
 _GATEWAY_MODULE_READY = True
 

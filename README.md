@@ -202,12 +202,15 @@ export PYTHONPATH=backend   # PowerShell: $env:PYTHONPATH = "backend"
 python -X utf8 tests/run_all.py
 ```
 
-- 402 个套件：305 个 Python + 97 个 JS（`node` 须在 `PATH` 上）。
+- 403 个套件：306 个 Python + 97 个 JS（`node` 须在 `PATH` 上）。
 - 完整版本更新历史请参阅 [**docs/CHANGELOG.md**](https://github.com/niyouqianma/workbuddy2api-hub/blob/main/docs/CHANGELOG.md)。
 
 ---
 
 ### Unreleased
+
+- 新增「保号护栏」（默认关）：`guardrail_enabled` 开启后，chat / responses / messages 入口按【请求体量 × 节奏】节流——单请求估算 token 超 `guardrail_max_request_tokens` 只告警不拦截；同一 API key / 同一账号在 `guardrail_window_secs` 窗口内的请求数或估算 token 超预算时回 429 + Retry-After（`guardrail_mode=warn` 只告警）。阈值走 settings.json 的 `guardrail_*` 键 / `WB_GUARDRAIL_*` 环境变量，0 = 关该项检查。用于把失控 agent 循环挡在账号之前——这种流量形态会触发上游批量吊销 refresh token。
+- New opt-in **guardrail** (`guardrail_enabled`, off by default): traffic-shape throttling at the chat / responses / messages entry. Requests above `guardrail_max_request_tokens` est tokens are logged but never blocked; an API key or account exceeding its request / est-token budget within `guardrail_window_secs` gets 429 + Retry-After (`guardrail_mode=warn` logs only). Tunables are the `guardrail_*` settings keys / `WB_GUARDRAIL_*` env vars (0 disables an item). It stops runaway agent loops before they reach any account — that traffic shape is what triggers upstream mass refresh-token revocations.
 
 - CodeArts 的 `glm-5.3-flash` 已作为普通模型发布，但旧福利种子仍把它排除在 `provider-catalog.json` 的 `models` 之外，导致勾选后 Magpie 只拉到 3 个。现在按上游实际 `benefit` 标志分类同步到 Go 目录，并持久化与 `model_entries()` 一致的推理元数据（`glm-5.3-flash` 标记为不可关闭思考，其它已知模型保留支持的推理档位）。
 - `glm-5.3-flash` is now a regular CodeArts model, but the stale benefit seed kept it out of `provider-catalog.json` `models`, leaving Magpie with three of four selected models. Classification now follows the live `benefit` flag and persists reasoning metadata consistent with `model_entries()` (including always-thinking `glm-5.3-flash`).

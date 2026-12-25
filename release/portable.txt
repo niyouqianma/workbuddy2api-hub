@@ -97,6 +97,7 @@ wb_classic_web.py
 wb_gateway_cli.py
 wb_gateway_logging.py
 wb_gateway_utils.py
+wb_guardrail.py
 wb_chat_scheduling.py
 wb_workers.py
 wb_upgrade.py
