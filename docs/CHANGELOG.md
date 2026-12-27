@@ -1,5 +1,8 @@
 ## Unreleased
 
+- **模型清单页移动端精简顶部**：`frontend/dashboard.html` 在手机壳断点（≤860px）隐藏重复的「模型清单」标题、版本后缀、说明文字与数据来源横幅，只保留已选计数、搜索框与操作按钮。测试：`tests/_test_model_catalog_mobile.js` 增加 4 项断言。
+- **Trim the model catalogue header on phones**: `frontend/dashboard.html` hides the duplicated 模型清单 heading, realm suffix, description line and `#modelsSourceLine` source badge at the phone-shell breakpoint (≤860px), keeping the selected-count badge, search box and action buttons. Tests: `tests/_test_model_catalog_mobile.js` gains 4 assertions.
+
 - **外部设备令牌面板可视化、单账号诊断接口与国内版 401/12153 说明**：新增脱敏单账号诊断接口 `GET /settings/device-token/accounts/<uid>`（严格按五层优先级与 CLI/国际版边界返回命中来源、脱敏前缀、字节数与提示）；设置页「设备 Token 文件」卡片新增脱敏状态徽章、一键复制推送 curl 模板、一键「清空推送」及可折叠的国内版 401/12153 本地说明块；账号详情编辑弹窗新增「外部设备令牌」区域（支持逐号立即检查、复制按号推送 curl 与清除该号推送）。新增 `tests/_test_device_token_panel_ui.js`。
 
 ## v2.9.1

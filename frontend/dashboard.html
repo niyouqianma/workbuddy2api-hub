@@ -8916,6 +8916,14 @@ html[data-ui="next"] #pageGateway #modelsTable td.model-id-cell b{
     margin-inline-start:0;
     overflow-x:auto;
   }
+  /* 手机壳（≤860px）顶栏已显示「模型目录」，隐藏重复的「模型清单」标题、
+     版本后缀与数据来源横幅，只保留已选计数、搜索与操作按钮。 */
+  html[data-ui="next"] #pageGateway #gatewayModelsSection > .tw-section-head > h2.next-models-heading > span,
+  html[data-ui="next"] #pageGateway #gatewayModelsSection > .tw-section-head > h2.next-models-heading > #modelsRealmTag,
+  html[data-ui="next"] #pageGateway #gatewayModelsSection > .tw-section-head > .tw-inline-actions,
+  html[data-ui="next"] #pageGateway #gatewayModelsSection > #modelsSourceLine{
+    display:none!important;
+  }
 }
 
 @media (max-width:640px){

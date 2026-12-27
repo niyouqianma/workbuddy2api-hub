@@ -209,6 +209,9 @@ python -X utf8 tests/run_all.py
 
 ### Unreleased
 
+- **模型清单页移动端精简顶部**：`frontend/dashboard.html` 在手机壳断点（≤860px）隐藏重复的「模型清单」标题（`h2.next-models-heading > span`）、版本后缀 `#modelsRealmTag`、标题下的说明文字（`.tw-inline-actions`）与数据来源横幅 `#modelsSourceLine`，只保留已选计数 `#availModelCount`、搜索框与操作按钮；顶栏已显示「模型目录」，移动端滚动时顶部更紧凑。测试：`tests/_test_model_catalog_mobile.js` 增加 4 项断言。
+- **Trim the model catalogue header on phones**: `frontend/dashboard.html` hides the duplicated 模型清单 heading (`h2.next-models-heading > span`), the `#modelsRealmTag` realm suffix, the description line (`.tw-inline-actions`) and the `#modelsSourceLine` source badge at the phone-shell breakpoint (≤860px), keeping the selected-count badge `#availModelCount`, the search box and the action buttons; the topbar already shows 模型目录, so the mobile header stays compact while scrolling. Tests: `tests/_test_model_catalog_mobile.js` gains 4 assertions.
+
 - **外部设备令牌面板可视化、单账号诊断接口与国内版 401/12153 说明**：新增脱敏单账号诊断接口 `GET /settings/device-token/accounts/<uid>`（严格按五层优先级与 CLI/国际版边界返回命中来源、前缀、字节数与提示，绝不回显原文）；设置页「设备 Token 文件」卡片新增脱敏状态徽章、一键复制推送 curl 模板、一键「清空推送」（`DELETE /settings/device-token?all=1`）及可折叠的国内版 401/12153 本地说明块；账号详情编辑弹窗新增「外部设备令牌」区域（支持逐号立即检查、复制按号推送 curl 与清除该号推送）。新增 `tests/_test_device_token_panel_ui.js`。
 - **External device-token dashboard visualization, per-account status API & CN 401/12153 notice**: Added redacted `GET /settings/device-token/accounts/<uid>` diagnostics mirroring the 5-layer precedence and CLI/Intl gates (never echoing full tokens); enhanced the Settings card with status pills, placeholder push `curl` copy, one-click clear-pushes (`DELETE /settings/device-token?all=1`), and a collapsible local CN 401/12153 notice; added an External Device Token section to the account edit dialog with per-account check, push `curl` copy, and per-account clear. Adds `tests/_test_device_token_panel_ui.js`.
 
