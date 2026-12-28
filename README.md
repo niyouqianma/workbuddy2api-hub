@@ -207,6 +207,10 @@ python -X utf8 tests/run_all.py
 
 ---
 
+### Unreleased
+
+- **流式工具调用**：Python 网关转发 `/v1/chat/completions` 时省略 `delta.tool_calls[].function.name` 中的空字符串，保留有效工具名和参数分片，避免客户端用空值覆盖已收到的工具名。
+
 ### v2.9.3
 
 - **Windows 本机可选官方 `turing-sdk` 自动供给器（默认关闭）**：新增 `backend/wb_device_token_feeder.py` 与设置组 `device_token_feeder`，支持自动探测本机最高版本 `domestic` 官方 SDK 并通过同目录 `WorkBuddy-app.exe`（`ELECTRON_RUN_AS_NODE=1` + `CREATE_NO_WINDOW`）静默签发，原子写入共享 `0600` `.wb-device-tokens.state` 供 Python / Go 双内核 5 秒热读；面板新增一键探测/立即刷新与 `docs/DEVICE-TOKEN.md` 方案 0 说明。
