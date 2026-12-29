@@ -126,7 +126,7 @@ func catalogModelEntry(id string, meta map[string]any, realm string) map[string]
 		ctx = catalogInt(chatMap(meta["contextWindow"])["defaultLength"])
 	}
 	if ctx <= 0 {
-		ctx = knownContextWindows[strings.ToLower(id)]
+		ctx = knownContextWindowValue(realm, id)
 	}
 	if ctx == 0 {
 		ctx = defaultContextWindow

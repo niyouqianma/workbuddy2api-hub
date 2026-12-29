@@ -6,28 +6,49 @@ import (
 )
 
 func TestModelContextLimitExactID(t *testing.T) {
-	if got := modelContextLimit(nil, "deepseek-v4.1-flash-1017"); got != 1_048_576 {
+	if got := modelContextLimit("", nil, "deepseek-v4.1-flash-1017"); got != 1_048_576 {
 		t.Fatalf("exact id window = %d, want 1048576", got)
 	}
 }
 
 func TestModelContextLimitBaseName(t *testing.T) {
 	// "deepseek-v4.1-flash" has its own entry, distinct from the -1017 variant.
-	if got := modelContextLimit(nil, "deepseek-v4.1-flash"); got != 1_000_000 {
+	if got := modelContextLimit("", nil, "deepseek-v4.1-flash"); got != 1_000_000 {
 		t.Fatalf("base window = %d, want 1000000", got)
 	}
 }
 
 func TestModelContextLimitFromCatalogue(t *testing.T) {
 	models := map[string][]int{"some-model": {200_000, 8_000}}
-	if got := modelContextLimit(models, "some-model"); got != 200_000 {
+	if got := modelContextLimit("", models, "some-model"); got != 200_000 {
 		t.Fatalf("catalogue window = %d, want 200000", got)
 	}
 }
 
 func TestModelContextLimitUnknownFallsBack(t *testing.T) {
-	if got := modelContextLimit(nil, "totally-unknown-model"); got != defaultContextWindow {
+	if got := modelContextLimit("", nil, "totally-unknown-model"); got != defaultContextWindow {
 		t.Fatalf("unknown window = %d, want %d", got, defaultContextWindow)
+	}
+}
+
+func TestModelContextLimitRealmOverrides(t *testing.T) {
+	cases := []struct {
+		realm, model string
+		want         int
+	}{
+		{"codearts", "glm-5.3", 1_048_576},
+		{"codearts", "GLM-5.2", 202_752},
+		{"cn", "glm-5.2", 1_000_000},
+		{"raccoon", "sn-sensenova-6-9-flash", 512_000},
+		{"raccoon", "sn-sensenova-6-8-flash-lite", 262_144},
+		{"raccoon", "sn-deepseek-v4-1-flash-1214", 512_000},
+		{"raccoon", "raccoon-090dd3", 512_000},
+		{"", "sn-deepseek-v4-1-flash-1214", 512_000},
+	}
+	for _, tc := range cases {
+		if got := modelContextLimit(tc.realm, nil, tc.model); got != tc.want {
+			t.Errorf("modelContextLimit(%q, %q) = %d, want %d", tc.realm, tc.model, got, tc.want)
+		}
 	}
 }
 
@@ -70,7 +91,7 @@ func TestFitContextWindowShrinksReserve(t *testing.T) {
 	// shrunk rather than refused.
 	body := strings.Repeat("a", int(1_020_000*promptBytesPerToken))
 	p := providerObject{"messages": []any{providerObject{"role": "user", "content": body}}}
-	msg := fitContextWindow(p, "deepseek-v4.1-flash-1017", nil)
+	msg := fitContextWindow(p, "deepseek-v4.1-flash-1017", nil, "")
 	if msg != "" {
 		t.Fatalf("should have shrunk, got error: %s", msg)
 	}
@@ -87,7 +108,7 @@ func TestFitContextWindowRefusesWhenImpossible(t *testing.T) {
 	// ~1.1M tokens on a 1M window: even minOutputReserve does not fit.
 	body := strings.Repeat("a", int(1_100_000*3.6))
 	p := providerObject{"messages": []any{providerObject{"role": "user", "content": body}}}
-	msg := fitContextWindow(p, "deepseek-v4.1-flash-1017", nil)
+	msg := fitContextWindow(p, "deepseek-v4.1-flash-1017", nil, "")
 	if msg == "" {
 		t.Fatalf("expected a refusal message")
 	}
@@ -102,7 +123,7 @@ func TestFitContextWindowExplicitMaxHonouredAsUpperBound(t *testing.T) {
 		"messages":   []any{providerObject{"role": "user", "content": "hi"}},
 		"max_tokens": float64(8000),
 	}
-	msg := fitContextWindow(p, "deepseek-v4.1-flash-1017", nil)
+	msg := fitContextWindow(p, "deepseek-v4.1-flash-1017", nil, "")
 	if msg != "" {
 		t.Fatalf("unexpected error: %s", msg)
 	}
