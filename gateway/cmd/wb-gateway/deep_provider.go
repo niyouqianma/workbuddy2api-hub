@@ -60,6 +60,22 @@ func isCodeArtsCreditExhausted(code, text string) bool {
 	return false
 }
 
+func isRaccoonCreditExhausted(code, text string) bool {
+	combined := strings.ToLower(strings.TrimSpace(code) + " " + text)
+	for _, sig := range []string{
+		"积分余额不足", "积分不足", "积分耗尽", "余额不足", "余额耗尽",
+		"额度不足", "额度耗尽", "14018", "1000007",
+		"credits exhausted", "credit exhausted", "point_exhausted",
+		"insufficient credit", "insufficient credits", "insufficient balance",
+		"quota exceeded", "quota exhausted",
+	} {
+		if strings.Contains(combined, sig) {
+			return true
+		}
+	}
+	return false
+}
+
 func isCodeArtsConcurrency(code, text string) bool {
 	if strings.EqualFold(strings.TrimSpace(code), "TM.00001041") {
 		return true
@@ -313,7 +329,7 @@ func (g *gateway) deepProvider(w http.ResponseWriter, r *http.Request, account d
 			}
 		}
 		if (realm == "codearts" || realm == "raccoon") && goOption("CONTEXT_GUARD", policy != nil && policy.ContextGuard) {
-			if msg := fitContextWindow(payload, model, nil); msg != "" {
+			if msg := fitContextWindow(payload, model, nil, realm); msg != "" {
 				return nil, 400, contextWindowError(msg)
 			}
 		}
@@ -429,6 +445,14 @@ func (g *gateway) deepProvider(w http.ResponseWriter, r *http.Request, account d
 			return nil, 400, &providerHTTPError{status: 400, waf: true, code: errCode, message: errMsg}
 		}
 		if realm == "codearts" && (status == http.StatusBadRequest || status == http.StatusPaymentRequired || status == http.StatusTooManyRequests) && isCodeArtsCreditExhausted(errCode, rawErrText+" "+errMsg) {
+			status = http.StatusTooManyRequests
+			if g.deep != nil && g.deep.pool != nil && account.UID != "" {
+				g.deep.pool.CooldownAccount(account.UID, 10*time.Minute)
+			}
+		} else if realm == "raccoon" && (status == http.StatusBadRequest || status == http.StatusPaymentRequired || status == http.StatusForbidden || status == http.StatusTooManyRequests) && isRaccoonCreditExhausted(errCode, rawErrText+" "+errMsg) {
+			// Raccoon answers 400 with 积分余额不足 when an account's balance
+			// cannot cover the call. Treat it like quota exhaustion: back off
+			// this account and let the same request rotate to a funded peer.
 			status = http.StatusTooManyRequests
 			if g.deep != nil && g.deep.pool != nil && account.UID != "" {
 				g.deep.pool.CooldownAccount(account.UID, 10*time.Minute)

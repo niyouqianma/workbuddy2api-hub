@@ -438,9 +438,9 @@ func TestProviderResponsesCodexTools(t *testing.T) {
 
 func TestRaccoonKimiK3SamplingConstraints(t *testing.T) {
 	body := providerObject{
-		"messages":         []any{providerObject{"role": "user", "content": "hi"}},
-		"top_p":            0.7,
-		"presence_penalty": 0.5,
+		"messages":          []any{providerObject{"role": "user", "content": "hi"}},
+		"top_p":             0.7,
+		"presence_penalty":  0.5,
 		"frequency_penalty": -0.5,
 	}
 	out, err := providerChatBody("raccoon", "chat", "sn-kimi-k3-1-pro", body)
@@ -624,5 +624,17 @@ func TestDeepProviderCodeArtsCreditExhausted400AndStream(t *testing.T) {
 		t.Fatalf("TM.00001041 must NOT park whole account for 10m: %v", acqErr)
 	} else {
 		lease.Release(200)
+	}
+}
+
+func TestIsRaccoonCreditExhausted(t *testing.T) {
+	if !isRaccoonCreditExhausted("", "积分余额不足，请充值后重试") {
+		t.Fatal("expected Chinese insufficient-balance message to match")
+	}
+	if !isRaccoonCreditExhausted("1000007", "") {
+		t.Fatal("expected code 1000007 to match")
+	}
+	if isRaccoonCreditExhausted("", "content has sensitive words") {
+		t.Fatal("content filter must not be treated as credit exhaustion")
 	}
 }

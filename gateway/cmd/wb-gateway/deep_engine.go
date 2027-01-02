@@ -1146,6 +1146,34 @@ func (g *gateway) deepRequest(w http.ResponseWriter, r *http.Request, routeName 
 			}
 			var coolErr *dispatch.CooldownError
 			if errors.As(err, &coolErr) {
+				if chat && p.ModelFallback.Enabled && r.Context().Err() == nil && p.current() && candidateIndex < len(candidates) {
+					realm := candidates[candidateIndex]
+					if realm != "codearts" && realm != "raccoon" && routeName != "embeddings" {
+						if fallbackModels == nil {
+							triedModels[strings.ToLower(initialModel)] = true
+							key, hasKey := dispatch.RouteKey(cfg, secret)
+							for _, cand := range resolveModelFallbackCandidates(p, realm, initialModel, p.Accounts) {
+								if !hasKey || dispatch.AllowsModelPattern(key.Models, cand) {
+									fallbackModels = append(fallbackModels, cand)
+								}
+							}
+						}
+						for fallbackIdx < len(fallbackModels) && triedModels[strings.ToLower(fallbackModels[fallbackIdx])] {
+							fallbackIdx++
+						}
+						if fallbackIdx < len(fallbackModels) {
+							nextModel := fallbackModels[fallbackIdx]
+							fallbackIdx++
+							triedModels[strings.ToLower(nextModel)] = true
+							fallbackActive = true
+							initialModel = nextModel
+							model = nextModel
+							candidateIndex = 0
+							input.Exclude = nil
+							continue
+						}
+					}
+				}
 				waitSec := max(1, int(math.Ceil(coolErr.RetryAfter.Seconds())))
 				reject(429, fmt.Sprintf("all candidate accounts are cooling down (retry after %ds)", waitSec))
 				return

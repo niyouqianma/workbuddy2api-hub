@@ -157,3 +157,52 @@ func TestDeepRealmFallbackOnAdmission429(t *testing.T) {
 		t.Fatalf("realm fallback on 429 failed: status=%d hits=%d body=%s", rec.Code, hits.Load(), rec.Body.String())
 	}
 }
+
+func TestDeepModelFallbackOnCooldown429(t *testing.T) {
+	var seenModel atomic.Value
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		seenModel.Store(string(body))
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, "data: "+`{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`+"\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+	g := newGateway(bootstrap{Token: "local", Epoch: "test", Internal: "http://127.0.0.1:1", NativeRoutes: []string{"chat"}})
+	defer g.transport.CloseIdleConnections()
+	defer g.upstream.CloseIdleConnections()
+	g.deep = mediaEngine(t, mediaDB(t), "test")
+	g.deep.standalone = true
+	file := filepath.Join(t.TempDir(), "settings.json")
+	p := &deepPolicy{
+		Settings: file,
+		Default:  "cn",
+		routingPolicy: routingPolicy{
+			ModelFallback: modelFallbackConfig{
+				Enabled: true,
+				Chains:  map[string][]string{"demo-primary": {"demo-fallback"}},
+			},
+		},
+	}
+	p.Digest = saveAuthority(t, file, map[string]int{"limit": 0, "account": 0})
+	p.WaitMS = 100
+	p.Keys = []dispatch.Key{{Enabled: true, Secret: "synthetic", ID: "key"}}
+	p.Accounts = []dispatch.Account{
+		{Enabled: true, UID: "cn-1", Realm: "cn", Models: []string{"demo-primary", "demo-fallback"}, URL: server.URL, Headers: map[string]string{"Authorization": "Bearer mock"}},
+	}
+	if !g.deep.install(p) {
+		t.Fatal("install")
+	}
+	g.deep.pool.HoldUntil("cn-1", "demo-primary", time.Now().Add(time.Hour))
+
+	r := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"demo-primary","messages":[{"role":"user","content":"hi"}]}`))
+	r.Header.Set("Authorization", "Bearer synthetic")
+	rec := httptest.NewRecorder()
+	g.deepRequest(rec, r, "chat")
+	if rec.Code != 200 {
+		t.Fatalf("model fallback on cooldown 429 failed: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	got, _ := seenModel.Load().(string)
+	if !strings.Contains(got, `"demo-fallback"`) {
+		t.Fatalf("expected upstream request to use demo-fallback, got %s", got)
+	}
+}

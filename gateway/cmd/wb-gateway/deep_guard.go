@@ -50,24 +50,117 @@ const (
 // account models lazily, and a fresh process has an empty catalogue until the
 // first refresh). Exact ids come first; the base name is a fallback.
 var knownContextWindows = map[string]int{
-	"deepseek-v4.1-flash-1017":    1_048_576,
-	"deepseek-v4.1-flash":         1_000_000,
-	"glm-5.4":                     128_000,
-	"glm-5.3":                     128_000,
-	"glm-5.3-flash":               128_000,
-	"glm-5.2":                     128_000,
-	"kimi-k3":                     256_000,
-	"kimi-k3.1-pro":               256_000,
-	"openpangu-2.0-flash":         128_000,
-	"openpangu-2.0-pro":           128_000,
-	"openpangu-2.1-pro":           131_072,
-	"sn-deepseek-v4-1-flash-1214": 1_000_000,
-	"sn-deepseek-v4-1-flash-1017": 1_000_000,
-	"sn-qwen4-max":                262_144,
-	"sn-sensenova-6-9-flash":      262_144,
-	"sn-glm-5-3":                  128_000,
-	"sn-kimi-k3-1-pro":            262_144,
-	"sn-minimax-m4":               1_000_000,
+	// CodeArts / CN / intl models (current 3008 gateway catalogue; realm-
+	// specific values below override where the same id is served with a
+	// different window).
+	"deepseek-v4.1-flash-1017": 1_048_576,
+	"deepseek-v4.1-flash":      1_000_000,
+	"deepseek-v4.1-flash-sg":   1_000_000,
+	"deepseek-v4-pro":          1_000_000,
+	"glm-5.4":                  1_000_000,
+	"glm-5.3":                  1_000_000,
+	"glm-5.3-flash":            1_000_000,
+	"glm-5.2":                  1_000_000,
+	"glm-5.2-sft-harmony":      202_752,
+	"glm-5.1":                  200_000,
+	"kimi-k3-1":                1_000_000,
+	"kimi-k2.8-preview":        1_000_000,
+	"kimi-k3":                  1_000_000,
+	"kimi-k3.1-pro":            1_000_000,
+	"kimi-k3.1-pro-highspeed":  1_000_000,
+	"kimi-k3.2-flash":          1_000_000,
+	"hy4std":                   960_000,
+	"hy4.1-flash":              960_000,
+	"hy4.1-flash-paid":         960_000,
+	"hy4.1flashctrl":           960_000,
+	"hy4flash-exp":             960_000,
+	"hy4-preview":              1_000_000,
+	"minimax-m4":               1_000_000,
+	"minimax-m4-highspeed":     1_000_000,
+	"minimax-m3.1-flash":       1_000_000,
+	"space-bunny":              1_000_000,
+	"qwen4-max":                1_000_000,
+	"step-5":                   1_000_000,
+	"mimo-v2.6-pro":            1_000_000,
+	"openpangu-2.1-pro":        524_288,
+	"speed":                    1_048_576,
+	"gpt-6-astra":              1_000_000,
+	"grok-4.7":                 500_000,
+	"gemini-3.8-flash":         1_000_000,
+	"gemini-3.5-flash":         1_000_000,
+	// Raccoon (same values as the realm map; kept here so unknown-realm
+	// callers still get the real 512K window instead of the 1M default).
+	"raccoon-090dd3":              512_000,
+	"raccoon-19b265":              512_000,
+	"raccoon-405a1c":              512_000,
+	"sn-sensenova-6-9-flash":      512_000,
+	"sn-sensenova-6-8-flash-lite": 262_144,
+	"sn-kimi-k3-2-flash":          512_000,
+	"sn-deepseek-v4-1-flash-1214": 512_000,
+	"sn-deepseek-v4-1-flash-1017": 512_000,
+	"sn-minimax-m4":               512_000,
+	"sn-glm-5-3-flash":            512_000,
+	"sn-glm-5-4":                  512_000,
+	"sn-qwen4-max":                512_000,
+	"sn-kimi-k3-1-pro":            512_000,
+}
+
+// realmContextWindows holds per-realm overrides where the same model id has a
+// different window depending on the exit (e.g. CodeArts GLM-5.2 = 202,752
+// while CN glm-5.2 = 1,000,000; CodeArts GLM-5.3 = 1,048,576 while CN/intl
+// = 1,000,000).
+var realmContextWindows = map[string]map[string]int{
+	"codearts": {
+		"glm-5.2":                  202_752,
+		"glm-5.2-sft-harmony":      202_752,
+		"glm-5.3":                  1_048_576,
+		"glm-5.3-flash":            1_048_576,
+		"glm-5.4":                  1_048_576,
+		"kimi-k3":                  1_048_576,
+		"kimi-k3.1-pro":            1_048_576,
+		"deepseek-v4.1-flash-1017": 1_048_576,
+		"openpangu-2.1-pro":        524_288,
+		"speed":                    1_048_576,
+	},
+	"raccoon": {
+		"raccoon-090dd3":              512_000,
+		"raccoon-19b265":              512_000,
+		"raccoon-405a1c":              512_000,
+		"sn-sensenova-6-9-flash":      512_000,
+		"sn-sensenova-6-8-flash-lite": 262_144,
+		"sn-kimi-k3-2-flash":          512_000,
+		"sn-deepseek-v4-1-flash-1214": 512_000,
+		"sn-deepseek-v4-1-flash-1017": 512_000,
+		"sn-minimax-m4":               512_000,
+		"sn-glm-5-3-flash":            512_000,
+		"sn-glm-5-4":                  512_000,
+		"sn-qwen4-max":                512_000,
+		"sn-kimi-k3-1-pro":            512_000,
+	},
+}
+
+// knownContextWindowValue resolves a pinned window for the given realm.
+func knownContextWindowValue(realm, name string) int {
+	name = lowerTrim(name)
+	if m := realmContextWindows[lowerTrim(realm)]; m != nil {
+		if v, ok := m[name]; ok {
+			return v
+		}
+		if base := stripTrailingDigits(name); base != name {
+			if v, ok := m[base]; ok {
+				return v
+			}
+		}
+	}
+	if v, ok := knownContextWindows[name]; ok {
+		return v
+	}
+	if base := stripTrailingDigits(name); base != name {
+		if v, ok := knownContextWindows[base]; ok {
+			return v
+		}
+	}
+	return 0
 }
 
 // modelContextLimit resolves the context window for a model on an account.
@@ -75,9 +168,9 @@ var knownContextWindows = map[string]int{
 // Order: exact id in the pinned table, then the account's own catalogue entry
 // (first element of the [context_window, max_output] pair stored in
 // model.json), then the base name (trailing -NNNN stripped), then the default.
-func modelContextLimit(accountModels map[string][]int, model string) int {
+func modelContextLimit(realm string, accountModels map[string][]int, model string) int {
 	name := lowerTrim(model)
-	if v, ok := knownContextWindows[name]; ok {
+	if v := knownContextWindowValue(realm, name); v > 0 {
 		return v
 	}
 	if accountModels != nil {
@@ -87,9 +180,6 @@ func modelContextLimit(accountModels map[string][]int, model string) int {
 	}
 	// Trailing -NNNN variants (e.g. -1017) may share the base model's window.
 	if base := stripTrailingDigits(name); base != name {
-		if v, ok := knownContextWindows[base]; ok {
-			return v
-		}
 		if accountModels != nil {
 			if pair, ok := accountModels[base]; ok && len(pair) > 0 && pair[0] > 0 {
 				return pair[0]
@@ -198,8 +288,8 @@ type contextWindowError string
 
 func (e contextWindowError) Error() string { return string(e) }
 
-func fitContextWindow(payload providerObject, model string, accountModels map[string][]int) string {
-	context := modelContextLimit(accountModels, model)
+func fitContextWindow(payload providerObject, model string, accountModels map[string][]int, realm string) string {
+	context := modelContextLimit(realm, accountModels, model)
 	if context <= 0 {
 		return ""
 	}
